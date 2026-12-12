@@ -1,0 +1,13 @@
+# Regenerated deterministically from seed via `npm run generate` — never commit bulk data
+corpus-10k.csv
+corpus-10k.raw.csv
+
+# Never commit secrets
+.env
+.env.*
+
+# Raw per-run artifacts stay local; only sanitized results/latest.json is committed
+results/run-*
+results/*.log
+
+node_modules/

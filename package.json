@@ -1,0 +1,27 @@
+{
+  "name": "bouncify-speed-benchmark",
+  "version": "1.0.0",
+  "description": "Open, reproducible, zero-PII 10,000-email speed benchmark for the Bouncify verification API (bulk + single). No customer data, ever.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "generate": "node scripts/generate-corpus.mjs",
+    "bench:bulk": "node scripts/bench-bulk.mjs",
+    "bench:single": "node scripts/bench-single.mjs",
+    "bench:all": "node scripts/bench-bulk.mjs && node scripts/bench-single.mjs",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nilbounce/bouncify-speed-benchmark"
+  },
+  "keywords": [
+    "email-verification",
+    "benchmark",
+    "bouncify",
+    "zero-pii"
+  ]
+}
