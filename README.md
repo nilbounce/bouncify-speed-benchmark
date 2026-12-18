@@ -24,6 +24,8 @@ git clone https://github.com/nilbounce/bouncify-speed-benchmark.git
 cd bouncify-speed-benchmark
 npm run generate                 # deterministic corpus (seed=20261209)
 export BOUNCIFY_API_KEY=...      # your key — env only, never argv, never files
+#   … or point at a 600-mode key file instead of a shell-exported var:
+#   BOUNCIFY_API_KEY_FILE=/path/to/keyfile npm run bench:all
 npm run bench:all                # bulk + single tracks
 cat results/latest.json
 ```
@@ -78,6 +80,31 @@ The public report generated from the latest committed run lives at
   120 req/min per-IP / 150 req/min per-key limits) and backs off on HTTP 429.
 - Latency percentiles use linear interpolation; samples include connection setup.
 - A hard wall-clock guard (`BENCH_MAX_WAIT_MS`, default 90 min) bounds every bulk run.
+
+### What this measures — and deliberately does not simulate
+
+The benchmark runs the **real production verification pipeline end-to-end**; it does not
+mock, stub or fault-inject the system under test. Concretely:
+
+- **Real MX / DNS work happens.** The corpus mix forces every verification path for real:
+  `.invalid` / `.test` domains exercise genuine DNS resolution that returns NXDOMAIN,
+  disposable-list domains (e.g. mailinator.com) exercise real MX lookups and the SMTP-layer
+  decisions Bouncify actually makes, role/syntax classes exercise the pre-DNS engine. Nothing
+  is replayed from a cache — each run issues real lookups against the live resolver path.
+- **Real throttling is handled, not simulated.** The harness does not inject synthetic MX
+  throttling or connection failures — doing so would measure our simulator, not Bouncify.
+  What it *does* handle is the API's real-world behaviour: HTTP 429 responses trigger
+  exponential courtesy back-off, every request carries an explicit
+  `BENCH_FETCH_TIMEOUT_MS` (default 30 s) guard so a hung TCP connection becomes a recorded
+  error instead of a stalled run, and the bulk poller tolerates transient polling failures.
+- **Failures are data, not noise.** Connection errors, timeouts and non-200 responses land in
+  the run telemetry (`http_status_breakdown`, error counters) — so if the verification system
+  misbehaves under a real mixed corpus, the harness surfaces it with timestamps rather than
+  hiding it behind an aggregate average.
+- If a fault-injection / chaos track is ever wanted (deliberate throttled-MX and
+  dropped-connection scenarios against a staging stack), that is a separate, clearly-labelled
+  harness mode — it would not be comparable to this clean baseline and will never be mixed
+  into these numbers.
 
 ## Tests
 

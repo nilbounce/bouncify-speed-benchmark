@@ -31,6 +31,7 @@ import {
   sleep,
   runnerRegion,
   toolVersions,
+  FETCH_TIMEOUT_MS,
 } from "./lib/common.mjs";
 import { sha256 } from "./generate-corpus.mjs";
 
@@ -72,7 +73,7 @@ export function aggregateResultCsv(text) {
 }
 
 /** POST the corpus as multipart. `fetchFn` injectable for tests. */
-export async function uploadCorpus(key, csvBuffer, { apiBase = API_BASE, fetchFn = fetch } = {}) {
+export async function uploadCorpus(key, csvBuffer, { apiBase = API_BASE, fetchFn = fetch, timeoutMs = FETCH_TIMEOUT_MS } = {}) {
   const boundary = `----bench${Date.now()}bench`;
   const body = Buffer.concat([
     Buffer.from(
@@ -87,6 +88,7 @@ export async function uploadCorpus(key, csvBuffer, { apiBase = API_BASE, fetchFn
     method: "POST",
     headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
     body,
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`bulk upload failed: HTTP ${res.status} ${text.slice(0, 300)}`);
@@ -102,14 +104,16 @@ export async function uploadCorpus(key, csvBuffer, { apiBase = API_BASE, fetchFn
 }
 
 /** Poll until completed/failed. `fetchFn` injectable for tests. */
-export async function pollUntilCompleted(key, jobId, { apiBase = API_BASE, fetchFn = fetch, intervalMs = POLL_INTERVAL_MS, maxWaitMs = MAX_WAIT_MS, onPoll = () => {}, sleepFn = sleep } = {}) {
+export async function pollUntilCompleted(key, jobId, { apiBase = API_BASE, fetchFn = fetch, intervalMs = POLL_INTERVAL_MS, maxWaitMs = MAX_WAIT_MS, onPoll = () => {}, sleepFn = sleep, timeoutMs = FETCH_TIMEOUT_MS } = {}) {
   const startMs = Date.now();
   for (;;) {
     await sleepFn(intervalMs);
     if (Date.now() - startMs > maxWaitMs) {
       throw new Error(`bulk job did not complete within maxWaitMs=${maxWaitMs}`);
     }
-    const res = await fetchFn(`${apiBase}/v1/bulk/${encodeURIComponent(jobId)}?apikey=${encodeURIComponent(key)}`);
+    const res = await fetchFn(`${apiBase}/v1/bulk/${encodeURIComponent(jobId)}?apikey=${encodeURIComponent(key)}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     const text = await res.text();
     if (res.status === 429) {
       onPoll("429 backoff");
@@ -132,9 +136,10 @@ export async function pollUntilCompleted(key, jobId, { apiBase = API_BASE, fetch
 }
 
 /** Fetch + aggregate the result file. The file content never touches disk. */
-export async function downloadAndAggregate(key, jobId, { apiBase = API_BASE, fetchFn = fetch } = {}) {
+export async function downloadAndAggregate(key, jobId, { apiBase = API_BASE, fetchFn = fetch, timeoutMs = FETCH_TIMEOUT_MS } = {}) {
   const res = await fetchFn(`${apiBase}/v1/download?jobId=${encodeURIComponent(jobId)}&apikey=${encodeURIComponent(key)}`, {
     method: "POST",
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`download failed: HTTP ${res.status} ${text.slice(0, 300)}`);

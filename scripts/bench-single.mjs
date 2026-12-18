@@ -29,6 +29,7 @@ import {
   runnerRegion,
   toolVersions,
   latencyStats,
+  FETCH_TIMEOUT_MS,
 } from "./lib/common.mjs";
 
 const CORPUS = path.join(ROOT, "corpus-10k.csv");
@@ -45,10 +46,12 @@ export function pickVerifySample(csvText, n) {
   return sample;
 }
 
-export async function verifyOnce(key, email, { apiBase = API_BASE, fetchFn = fetch } = {}) {
+export async function verifyOnce(key, email, { apiBase = API_BASE, fetchFn = fetch, timeoutMs = FETCH_TIMEOUT_MS } = {}) {
   const t0 = performance.now();
   try {
-    const res = await fetchFn(`${apiBase}/v1/verify?apikey=${encodeURIComponent(key)}&email=${encodeURIComponent(email)}`);
+    const res = await fetchFn(`${apiBase}/v1/verify?apikey=${encodeURIComponent(key)}&email=${encodeURIComponent(email)}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     const ms = performance.now() - t0;
     let status = res.status;
     if (res.status === 200) {

@@ -20,14 +20,27 @@ export const RESULTS_DIR = process.env.BENCH_RESULTS_DIR
 export const API_BASE = process.env.BOUNCIFY_API_BASE || "https://api.bouncify.io";
 
 export function requireApiKey() {
-  const key = process.env.BOUNCIFY_API_KEY;
+  // Two delivery channels, both kept out of argv and out of any persisted file:
+  //  - BOUNCIFY_API_KEY           — env var (exported by the operator's shell)
+  //  - BOUNCIFY_API_KEY_FILE      — path to a 600-mode file containing just the key
+  const key = process.env.BOUNCIFY_API_KEY || readKeyFile(process.env.BOUNCIFY_API_KEY_FILE);
   if (!key || key.trim().length < 8) {
     console.error(
-      "ERROR: set BOUNCIFY_API_KEY in the environment (never pass it as a CLI arg — argv is visible in `ps`)."
+      "ERROR: set BOUNCIFY_API_KEY (env) or BOUNCIFY_API_KEY_FILE (path to a file containing only the key) — never pass it as a CLI arg, argv is visible in `ps`."
     );
     process.exit(2);
   }
   return key.trim();
+}
+
+function readKeyFile(p) {
+  if (!p) return undefined;
+  try {
+    return fs.readFileSync(p, "utf8").trim();
+  } catch {
+    console.error(`ERROR: BOUNCIFY_API_KEY_FILE is set but unreadable: ${p}`);
+    process.exit(2);
+  }
 }
 
 /** Redact a secret + any accidental full email addresses from an object before persisting. */
@@ -124,6 +137,9 @@ export function latencyStats(samples) {
 export function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
+
+/** Default per-request guard so a hung TCP connection becomes a recorded error, not a stalled run. */
+export const FETCH_TIMEOUT_MS = Number(process.env.BENCH_FETCH_TIMEOUT_MS || 30000);
 
 /** Env-parsed runner region tag (no IP / hostname / account data). */
 export function runnerRegion() {

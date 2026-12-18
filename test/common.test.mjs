@@ -59,3 +59,18 @@ test("assertSanitized passes on clean telemetry", () => {
   });
   assert.doesNotThrow(() => assertSanitized(clean, [FAKE_KEY]));
 });
+
+test("requireApiKey reads BOUNCIFY_API_KEY_FILE (600-mode file) and trims it", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { requireApiKey } = await import("../scripts/lib/common.mjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bench-key-"));
+  const keyFile = path.join(dir, "key");
+  fs.writeFileSync(keyFile, "  bench-file-key-9f8e7d6c5b4a \n");
+  fs.chmodSync(keyFile, 0o600);
+  process.env.BOUNCIFY_API_KEY_FILE = keyFile;
+  delete process.env.BOUNCIFY_API_KEY;
+  assert.equal(requireApiKey(), "bench-file-key-9f8e7d6c5b4a");
+  delete process.env.BOUNCIFY_API_KEY_FILE;
+});
